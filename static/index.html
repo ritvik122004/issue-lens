@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IssueLens — GitHub Issue Triage Assistant</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #050814;
+      background-image:
+        radial-gradient(ellipse 75% 45% at 15% -5%, rgba(99, 102, 241, 0.24), transparent 60%),
+        radial-gradient(ellipse 60% 40% at 88% 12%, rgba(14, 165, 233, 0.16), transparent 60%);
+      background-attachment: fixed;
+    }
+    .glass-card {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.84) 0%, rgba(9, 14, 28, 0.9) 100%);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+    }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen antialiased relative overflow-x-hidden">
+  <!-- Decorative subtle background artwork -->
+  <div aria-hidden="true" class="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+    <svg class="absolute -top-24 -right-24 w-[520px] h-[520px] opacity-25 text-indigo-400" viewBox="0 0 400 400" fill="none">
+      <circle cx="200" cy="200" r="160" stroke="currentColor" stroke-width="1" stroke-dasharray="4 6" />
+      <circle cx="200" cy="200" r="110" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1" />
+      <path d="M90 250L165 175L230 215L310 120" stroke="#a5b4fc" stroke-width="1.5" stroke-linecap="round" />
+      <circle cx="165" cy="175" r="4" fill="#818cf8" />
+      <circle cx="230" cy="215" r="4" fill="#38bdf8" />
+      <circle cx="310" cy="120" r="4" fill="#34d399" />
+    </svg>
+    <svg class="absolute bottom-0 left-0 w-full h-48 opacity-20" viewBox="0 0 1440 220" preserveAspectRatio="none" fill="none">
+      <path d="M0 150C240 85 460 190 720 135C980 80 1210 175 1440 110V220H0V150Z" fill="url(#waveGrad)" />
+      <defs>
+        <linearGradient id="waveGrad" x1="0" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#4f46e5" stop-opacity="0.35" />
+          <stop offset="0.5" stop-color="#0ea5e9" stop-opacity="0.18" />
+          <stop offset="1" stop-color="#10b981" stop-opacity="0.22" />
+        </linearGradient>
+      </defs>
+    </svg>
+  </div>
+
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-10">
+    <!-- Top Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-8">
+      <div class="flex items-center gap-3.5">
+        <div class="h-11 w-11 rounded-xl bg-gradient-to-br from-indigo-500/30 to-sky-500/20 border border-indigo-400/40 flex items-center justify-center font-mono text-sm font-bold text-indigo-200 shadow-lg shadow-indigo-950/50">
+          IL
+        </div>
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">IssueLens</h1>
+          <p class="text-xs sm:text-sm text-slate-400">
+            GitHub issue triage, file localization, and test planning powered by Gemini.
+          </p>
+        </div>
+      </div>     
+      </span>
+    </div>
+
+    <!-- Search Card -->
+    <div class="glass-card rounded-2xl border border-slate-800/90 p-5 sm:p-6 mb-6 shadow-2xl shadow-black/40">
+      <form id="analyze-form" class="flex flex-col sm:flex-row gap-3">
+        <input
+          id="issue-url"
+          type="url"
+          required
+          placeholder="https://github.com/owner/repo/issues/123"
+          class="flex-1 rounded-xl bg-slate-950/85 border border-slate-700/90 px-4 py-3.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/25"
+        />
+        <div class="flex gap-2.5 shrink-0">
+          <button
+            id="clear-btn"
+            type="button"
+            class="rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 px-4 py-3.5 text-sm font-medium text-slate-300 transition whitespace-nowrap cursor-pointer"
+          >
+            Clear
+          </button>
+          <button
+            id="submit-btn"
+            type="submit"
+            class="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50 px-6 py-3.5 text-sm font-semibold text-white transition shadow-lg shadow-indigo-600/25 whitespace-nowrap cursor-pointer"
+          >
+            Analyze Issue
+          </button>
+        </div>
+      </form>
+
+      <div class="mt-3.5 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+        <span>Try sample:</span>
+        <button
+          type="button"
+          data-sample="https://github.com/ML4SCI/DeepLense-AI-Scientist/issues/645"
+          class="sample-btn rounded-lg bg-slate-800/80 hover:bg-indigo-500/20 hover:text-indigo-200 border border-slate-700/70 hover:border-indigo-500/40 px-3 py-1 text-slate-300 transition cursor-pointer"
+        >
+          DeepLense-AI-Scientist #645
+        </button>
+      </div>
+    </div>
+
+    <!-- Compact Capability Strip -->
+    <div id="highlights" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-7">
+      <div class="glass-card rounded-xl border border-slate-800/80 p-4">
+        <div class="text-xs font-mono text-indigo-300 mb-1">01 / Context</div>
+        <div class="text-sm font-semibold text-white">Issue + File Tree</div>
+        <p class="text-xs text-slate-400 mt-1">Pulls issue metadata and repository paths via GitHub API.</p>
+      </div>
+      <div class="glass-card rounded-xl border border-slate-800/80 p-4">
+        <div class="text-xs font-mono text-sky-300 mb-1">02 / Localization</div>
+        <div class="text-sm font-semibold text-white">Target Files</div>
+        <p class="text-xs text-slate-400 mt-1">Ranks likely files to inspect with grounded reasoning.</p>
+      </div>
+      <div class="glass-card rounded-xl border border-slate-800/80 p-4">
+        <div class="text-xs font-mono text-emerald-300 mb-1">03 / Execution</div>
+        <div class="text-sm font-semibold text-white">Plan + Pytest</div>
+        <p class="text-xs text-slate-400 mt-1">Produces a step-by-step fix plan and copyable test command.</p>
+      </div>
+    </div>
+
+    <!-- Status / Skeleton -->
+    <div id="status" class="hidden mb-6 rounded-xl border px-4 py-3 text-sm"></div>
+
+    <div id="skeleton" class="hidden space-y-4 mb-8">
+      <div class="h-32 rounded-2xl bg-slate-900/60 border border-slate-800 animate-pulse"></div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="h-48 rounded-2xl bg-slate-900/60 border border-slate-800 animate-pulse"></div>
+        <div class="h-48 rounded-2xl bg-slate-900/60 border border-slate-800 animate-pulse"></div>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <section id="result" class="hidden space-y-5">
+      <div class="glass-card rounded-2xl border border-slate-800 p-5 sm:p-6">
+        <div class="flex items-start justify-between gap-4 mb-3">
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2.5 mb-2">
+              <span id="repo-badge" class="text-xs font-mono px-2.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/30"></span>
+              <a id="issue-link" href="#" target="_blank" rel="noopener noreferrer" class="text-xs text-slate-400 hover:text-indigo-300 underline underline-offset-2 whitespace-nowrap">
+                Open on GitHub
+              </a>
+            </div>
+            <h2 id="issue-title" class="text-lg sm:text-xl font-semibold text-white leading-snug"></h2>
+          </div>
+          <button
+            id="copy-md-btn"
+            type="button"
+            class="shrink-0 whitespace-nowrap rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-200 transition cursor-pointer"
+          >
+            Copy Markdown
+          </button>
+        </div>
+        <div class="border-t border-slate-800/90 pt-4">
+          <h3 class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">Summary</h3>
+          <p id="issue-summary" class="text-slate-200 text-sm leading-relaxed"></p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-6 glass-card rounded-2xl border border-slate-800 p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-3.5">
+            <h3 class="text-sm font-semibold text-white">Likely Relevant Files</h3>
+            <span id="files-count" class="text-xs font-mono text-slate-400"></span>
+          </div>
+          <ul id="likely-files" class="space-y-3 text-sm"></ul>
+        </div>
+
+        <div class="lg:col-span-6 glass-card rounded-2xl border border-slate-800 p-5 sm:p-6">
+          <h3 class="text-sm font-semibold text-white mb-3.5">Action Plan</h3>
+          <ol id="action-plan" class="space-y-2.5 text-sm text-slate-200"></ol>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl border border-slate-800 p-5 sm:p-6">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <h3 class="text-sm font-semibold text-white">Suggested Test Command</h3>
+          <button
+            id="copy-cmd-btn"
+            type="button"
+            class="shrink-0 whitespace-nowrap rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1 text-xs text-slate-300 transition cursor-pointer"
+          >
+            Copy Command
+          </button>
+        </div>
+        <pre class="bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 text-xs text-emerald-400 overflow-x-auto"><code id="test-cmd"></code></pre>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const form = document.getElementById("analyze-form");
+      const input = document.getElementById("issue-url");
+      const clearBtn = document.getElementById("clear-btn");
+      const btn = document.getElementById("submit-btn");
+      const statusBox = document.getElementById("status");
+      const skeleton = document.getElementById("skeleton");
+      const resultBox = document.getElementById("result");
+      const copyMdBtn = document.getElementById("copy-md-btn");
+      const copyCmdBtn = document.getElementById("copy-cmd-btn");
+      let latestPayload = null;
+
+      function showStatus(msg, isError = false) {
+        if (!statusBox) return;
+        statusBox.textContent = msg;
+        statusBox.className = isError
+          ? "mb-6 rounded-xl border border-red-800 bg-red-950/70 text-red-200 px-4 py-3 text-sm"
+          : "mb-6 rounded-xl border border-indigo-800 bg-indigo-950/60 text-indigo-200 px-4 py-3 text-sm";
+        statusBox.classList.remove("hidden");
+      }
+
+      function escapeHtml(text) {
+        const div = document.createElement("div");
+        div.textContent = text ?? "";
+        return div.innerHTML;
+      }
+
+      function buildMarkdown(data) {
+        const files = (data.analysis?.likely_files || [])
+          .map((f) => `- \`${f.path}\` — ${f.reason}`)
+          .join("\n");
+        const plan = (data.analysis?.action_plan || [])
+          .map((s, i) => `${i + 1}. ${s}`)
+          .join("\n");
+        return [
+          `### ${data.repo} #${data.issue_number}: ${data.issue_title}`,
+          `**Summary:** ${data.analysis?.issue_summary || ""}`,
+          `**Likely Files:**\n${files}`,
+          `**Action Plan:**\n${plan}`,
+          `**Suggested Test Command:**\n\`\`\`bash\n${data.analysis?.suggested_test_cmd || ""}\n\`\`\``,
+        ].join("\n\n");
+      }
+
+      async function runAnalysis(issueUrl) {
+        const trimmed = (issueUrl || "").trim();
+        if (!trimmed) return;
+
+        resultBox?.classList.add("hidden");
+        skeleton?.classList.remove("hidden");
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Analyzing...";
+        }
+        showStatus("Fetching GitHub issue and running Gemini analysis...");
+
+        try {
+          const res = await fetch("/api/analyze", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ issue_url: trimmed }),
+          });
+          const raw = await res.text();
+          let data = {};
+          try {
+            data = JSON.parse(raw);
+          } catch {
+            data = { detail: raw };
+          }
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+          latestPayload = data;
+          const analysis = data.analysis || {};
+
+          const repoBadge = document.getElementById("repo-badge");
+          if (repoBadge) repoBadge.textContent = `${data.repo} #${data.issue_number}`;
+
+          const issueLink = document.getElementById("issue-link");
+          if (issueLink) issueLink.href = trimmed;
+
+          const issueTitle = document.getElementById("issue-title");
+          if (issueTitle) issueTitle.textContent = data.issue_title || "";
+
+          const issueSummary = document.getElementById("issue-summary");
+          if (issueSummary) issueSummary.textContent = analysis.issue_summary || "";
+
+          const files = analysis.likely_files || [];
+          const filesCount = document.getElementById("files-count");
+          if (filesCount) filesCount.textContent = `${files.length} files`;
+
+          const filesList = document.getElementById("likely-files");
+          if (filesList) {
+            filesList.innerHTML = files
+              .map(
+                (f) =>
+                  `<li class="rounded-xl bg-slate-950/70 border border-slate-800 p-3"><div class="font-mono text-xs text-indigo-300 break-all">${escapeHtml(f.path)}</div><div class="text-slate-400 text-xs mt-1">${escapeHtml(f.reason)}</div></li>`
+              )
+              .join("");
+          }
+
+          const plan = analysis.action_plan || [];
+          const planList = document.getElementById("action-plan");
+          if (planList) {
+            planList.innerHTML = plan
+              .map(
+                (s, i) =>
+                  `<li class="flex gap-3 rounded-xl bg-slate-950/70 border border-slate-800 p-3"><span class="h-6 w-6 shrink-0 rounded-full bg-indigo-500/20 text-indigo-300 text-xs flex items-center justify-center">${i + 1}</span><span>${escapeHtml(s)}</span></li>`
+              )
+              .join("");
+          }
+
+          const testCmd = document.getElementById("test-cmd");
+          if (testCmd) testCmd.textContent = analysis.suggested_test_cmd || "";
+
+          statusBox?.classList.add("hidden");
+          resultBox?.classList.remove("hidden");
+        } catch (err) {
+          showStatus(err.message || "Request failed.", true);
+        } finally {
+          skeleton?.classList.add("hidden");
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = "Analyze Issue";
+          }
+        }
+      }
+
+      clearBtn?.addEventListener("click", () => {
+        if (input) input.value = "";
+        latestPayload = null;
+        resultBox?.classList.add("hidden");
+        statusBox?.classList.add("hidden");
+        input?.focus();
+      });
+
+      document.querySelectorAll(".sample-btn").forEach((el) => {
+        el.addEventListener("click", () => {
+          const sampleUrl = el.dataset.sample || "";
+          if (input) input.value = sampleUrl;
+          runAnalysis(sampleUrl);
+        });
+      });
+
+      form?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        runAnalysis(input?.value || "");
+      });
+
+      copyMdBtn?.addEventListener("click", async () => {
+        if (!latestPayload) return;
+        await navigator.clipboard.writeText(buildMarkdown(latestPayload));
+        const prev = copyMdBtn.textContent;
+        copyMdBtn.textContent = "Copied!";
+        setTimeout(() => (copyMdBtn.textContent = prev), 1500);
+      });
+
+      copyCmdBtn?.addEventListener("click", async () => {
+        const cmd = document.getElementById("test-cmd")?.textContent || "";
+        if (!cmd) return;
+        await navigator.clipboard.writeText(cmd);
+        const prev = copyCmdBtn.textContent;
+        copyCmdBtn.textContent = "Copied!";
+        setTimeout(() => (copyCmdBtn.textContent = prev), 1500);
+      });
+    });
+  </script>
+</body>
+</html>
